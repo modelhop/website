@@ -1,0 +1,21 @@
+{
+  "name": "modelhop-website",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "fetch-docs": "node scripts/fetch-docs.js",
+    "dev": "npm run fetch-docs && next dev",
+    "build": "npm run fetch-docs && next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^15",
+    "react": "^19",
+    "react-dom": "^19",
+    "gray-matter": "^4.0.3",
+    "marked": "^15.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19"
+  }
+}

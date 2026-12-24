@@ -13,6 +13,8 @@ npm install
 npm run dev
 ```
 
+Run the tests with `npm test`.
+
 ## Deployment
 
 Push to `main` — Vercel builds automatically.

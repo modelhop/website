@@ -4,13 +4,13 @@
   --bg-hover: #1a1a1a;
   --fg: #ededed;
   --fg-muted: #888;
-  --fg-dim: #555;
   --accent: #3b82f6;
   --accent-hover: #60a5fa;
   --border: #222;
   --code-bg: #1a1a1a;
   --sidebar-width: 260px;
   --content-max: 760px;
+  color-scheme: dark;
 }
 
 * {
@@ -38,6 +38,24 @@ a {
 
 a:hover {
   color: var(--accent-hover);
+}
+
+/* Links in running text need more than color to stand out */
+.doc-content a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  z-index: 1;
+  padding: 8px 16px;
+  background: var(--bg-surface);
+}
+
+.skip-link:focus {
+  left: 0;
 }
 
 /* Layout */
@@ -79,7 +97,7 @@ a:hover {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--fg-dim);
+  color: var(--fg-muted);
   margin-bottom: 6px;
 }
 
@@ -102,9 +120,15 @@ a:hover {
 }
 
 /* Main content */
+/* Focused by the skip link */
+.main-content:focus {
+  outline: none;
+}
+
 .main-content {
   margin-left: var(--sidebar-width);
   flex: 1;
+  min-width: 0;
   padding: 48px 40px;
   max-width: calc(var(--content-max) + var(--sidebar-width) + 80px);
 }
@@ -157,7 +181,7 @@ a:hover {
   font-weight: 600;
 }
 
-.doc-description {
+.doc-content .doc-description {
   font-size: 1.1rem;
   color: var(--fg-muted);
   margin-bottom: 32px;
@@ -189,10 +213,14 @@ a:hover {
 }
 
 /* Tables */
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: 20px;
+}
+
 .doc-content table {
   width: 100%;
   border-collapse: collapse;
-  margin-bottom: 20px;
   font-size: 0.9rem;
 }
 
@@ -233,13 +261,54 @@ a:hover {
   margin: 32px 0;
 }
 
+/* Mobile navigation */
+.mobile-nav {
+  display: none;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 20px;
+}
+
+.mobile-nav-logo {
+  float: left;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 32px;
+}
+
+.mobile-nav summary {
+  width: fit-content;
+  margin-left: auto;
+  padding: 0 12px;
+  line-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mobile-nav-links {
+  margin: 12px -20px 0;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
+  .docs-layout {
+    flex-direction: column;
+  }
   .sidebar {
     display: none;
+  }
+  .mobile-nav {
+    display: block;
   }
   .main-content {
     margin-left: 0;
     padding: 24px 20px;
+    width: 100%;
+  }
+  .doc-content code {
+    overflow-wrap: anywhere;
+  }
+  .doc-content pre code,
+  .doc-content td code {
+    overflow-wrap: normal;
   }
 }

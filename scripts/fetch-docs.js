@@ -2,76 +2,54 @@
 
 /**
  * Fetches documentation from github.com/modelhop/docs at build time.
- * Downloads the repo archive and extracts markdown files into .content/
+ * Downloads the repo archive and extracts it into .content/
  */
 
-const https = require('https');
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 const DOCS_REPO = 'modelhop/docs';
 const BRANCH = 'main';
+// Served without the API's rate limit, which shared build machines can exhaust
+const ARCHIVE_URL = `https://codeload.github.com/${DOCS_REPO}/tar.gz/refs/heads/${BRANCH}`;
 const CONTENT_DIR = path.join(__dirname, '..', '.content');
+const DOWNLOAD_TIMEOUT_MS = 60_000;
 
-function fetch(url) {
-  return new Promise((resolve, reject) => {
-    const get = (u) => {
-      https.get(u, { headers: { 'User-Agent': 'modelhop-website' } }, (res) => {
-        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return get(res.headers.location);
-        }
-        if (res.statusCode !== 200) {
-          return reject(new Error(`HTTP ${res.statusCode} for ${u}`));
-        }
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => resolve(Buffer.concat(chunks)));
-        res.on('error', reject);
-      }).on('error', reject);
-    };
-    get(url);
-  });
+/** Replaces `contentDir` with the archive at `url`. Leaves it untouched on failure. */
+async function fetchDocs({ url = ARCHIVE_URL, contentDir = CONTENT_DIR } = {}) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  const archive = Buffer.from(await res.arrayBuffer());
+
+  const stagingDir = `${contentDir}-staging`;
+  try {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    fs.mkdirSync(stagingDir, { recursive: true });
+    execFileSync('tar', ['xzf', '-', '--strip-components=1'], { cwd: stagingDir, input: archive, stdio: 'pipe' });
+    if (!fs.existsSync(path.join(stagingDir, 'navigation.json'))) {
+      throw new Error('The docs archive has no navigation.json');
+    }
+    fs.rmSync(contentDir, { recursive: true, force: true });
+    fs.renameSync(stagingDir, contentDir);
+  } finally {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+  }
 }
 
 async function main() {
   console.log(`Fetching docs from ${DOCS_REPO}@${BRANCH}...`);
-
-  // Clean and recreate content dir
-  if (fs.existsSync(CONTENT_DIR)) {
-    fs.rmSync(CONTENT_DIR, { recursive: true });
-  }
-  fs.mkdirSync(CONTENT_DIR, { recursive: true });
-
-  // Download tarball
-  const tarballUrl = `https://api.github.com/repos/${DOCS_REPO}/tarball/${BRANCH}`;
-  const tarball = await fetch(tarballUrl);
-
-  // Write to temp file and extract
-  const tmpFile = path.join(CONTENT_DIR, '_archive.tar.gz');
-  fs.writeFileSync(tmpFile, tarball);
-
-  execSync(`tar xzf _archive.tar.gz --strip-components=1`, { cwd: CONTENT_DIR });
-  fs.unlinkSync(tmpFile);
-
-  // List extracted files
-  const files = [];
-  function walk(dir, prefix = '') {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        walk(path.join(dir, entry.name), `${prefix}${entry.name}/`);
-      } else if (entry.name.endsWith('.md') || entry.name.endsWith('.json')) {
-        files.push(`${prefix}${entry.name}`);
-      }
-    }
-  }
-  walk(CONTENT_DIR);
-
+  await fetchDocs();
+  const files = fs.readdirSync(CONTENT_DIR, { recursive: true }).filter((f) => /\.(md|json)$/.test(f));
   console.log(`Fetched ${files.length} files:`);
   files.forEach((f) => console.log(`  ${f}`));
 }
 
-main().catch((err) => {
-  console.error('Failed to fetch docs:', err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('Failed to fetch docs:', err.cause ? `${err.message} (${err.cause.message})` : err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { fetchDocs };

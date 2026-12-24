@@ -37,3 +37,14 @@ test('tables and code blocks can be scrolled with the keyboard', () => {
   assert.match(html, /<div class="table-scroll" tabindex="0"[^>]*><table>/);
   assert.match(html, /<pre tabindex="0"><code>/);
 });
+
+test('anchors stay unique and ignore link targets', () => {
+  const html = renderMarkdown(doc('## Foo\n\n## Foo\n\n## Foo-1\n\n## See [layers](/guides/layers)'), slugs);
+  const ids = [...html.matchAll(/ id="([^"]*)"/g)].map(([, id]) => id);
+  assert.deepEqual(ids, ['foo', 'foo-1', 'foo-1-1', 'see-layers']);
+});
+
+test('raw HTML tables are wrapped like Markdown tables', () => {
+  const html = renderMarkdown(doc('<table align="left"><tr><td>a</td></tr></table>'), slugs);
+  assert.match(html, /<div class="table-scroll"[^>]*><table align="left">.*<\/table><\/div>/);
+});
